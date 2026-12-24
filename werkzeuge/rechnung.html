@@ -29,7 +29,7 @@ const de = s => s ? s.split('-').reverse().join('.') : '', eur = n => n.toLocale
 // „1.250,50“, „1250.50“ und „400“ richtig lesen; Unlesbares ergibt NaN und wird gemeldet
 const zahl = s => { s = String(s).replace(/[€\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return /^-?\d+(\.\d{1,2})?$/.test(s) ? +s : NaN; };
 const WEB = 'Website zum Festpreis\nGestaltung, Einbau Ihrer Texte und Fotos, einmaliges Hochladen auf Ihren Webspace, Werkzeug zum Selbst-Ändern, 30 Tage kostenlose Fehlerbehebung';
-const PFLEGE = 'Pflege-Paket, 1 Monat\nbis zu 30 Minuten Änderungen, zum Monatsende kündbar (beide Seiten)';
+const PFLEGE = 'Pflege-Paket, 1 Monat\nkleine Änderungen an Texten, Preisen, Zeiten und Fotos im üblichen Umfang, zum Monatsende kündbar (beide Seiten)';
 let pos = [];
 const nummer = art => { const z = lade('zaehler'), j = tag().slice(0, 4); return `${art === 'rechnung' ? '' : 'A-'}${j}-${String((z[art + j] || 0) + 1).padStart(3, '0')}`; };
 const zeigePos = () => { $('pos').innerHTML = pos.map((p, i) => `<div class="pos"><textarea aria-label="Leistung ${i + 1}" data-i="${i}" data-f="t" rows="3">${esc(p.t)}</textarea><input aria-label="Preis ${i + 1}" data-i="${i}" data-f="p" inputmode="decimal" value="${esc(p.p)}"><button type="button" aria-label="Zeile ${i + 1} löschen" data-weg="${i}">✕</button></div>`).join(''); };
