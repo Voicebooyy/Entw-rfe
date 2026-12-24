@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Angebot und Rechnung</title><link rel="stylesheet" href="stil.css">
+<style>
+.pos { display: grid; grid-template-columns: 1fr 110px 44px; gap: 8px; margin-bottom: 8px; } .pos button { padding: 0; margin-top: 4px; }
+#blatt { background: #fff; color: #111; font: 11pt/1.5 Arial, Helvetica, sans-serif; width: 210mm; min-height: 297mm; padding: 22mm 20mm; margin-top: 24px; box-shadow: 0 8px 24px rgba(42,29,21,.14); }
+.rahmen { overflow-x: auto; }
+#blatt .kopf { display: flex; justify-content: space-between; gap: 10mm; margin-bottom: 16mm; } #blatt .re { text-align: right; }
+#blatt p { margin: 0 0 4mm; white-space: pre-line; } #blatt h1 { font-size: 18pt; margin: 0 0 5mm; } #blatt small { font-size: 8.5pt; color: #555; }
+#blatt table { width: 100%; border-collapse: collapse; margin: 6mm 0; } #blatt th, #blatt td { text-align: left; padding: 2.5mm 1mm; border-bottom: 1px solid #ccc; vertical-align: top; white-space: pre-line; } #blatt :is(th,td):last-child { text-align: right; white-space: nowrap; } #blatt tr:last-child td { font-weight: 700; border-bottom: 2px solid #111; }
+@media print { @page { size: A4; margin: 0; } body { background: #fff; } main { max-width: none; padding: 0; } main > :not(.rahmen) { display: none !important; } .rahmen { overflow: visible; } #blatt { box-shadow: none; margin: 0; } }
+</style></head><body><main>
+<a href="./">← Alle Werkzeuge</a><h1>Angebot und Rechnung</h1>
+<p class="klein">Ausfüllen, unten ansehen, „Als PDF speichern“. Alles bleibt in diesem Browser, nichts wird hochgeladen.</p>
+<div class="reihe"><label>Was willst du schreiben?<select id="art"><option value="angebot">Angebot</option><option value="rechnung">Rechnung</option></select></label>
+<label>Nummer<input id="nummer"></label><label>Datum<input id="datum" type="date"></label><label id="lt">Gültig bis<input id="bis" type="date"></label><label id="ll">Leistungsdatum oder Zeitraum<input id="leistung" placeholder="z. B. voraussichtlich 15.03.2027"></label></div>
+<h2>Kunde</h2><div class="reihe"><label>Betrieb<input id="k_name"></label><label>Inhaberin oder Inhaber<input id="k_person"></label><label>Straße und Hausnummer<input id="k_str"></label><label>PLZ und Ort<input id="k_ort"></label></div>
+<h2>Leistungen</h2><div id="pos"></div><div class="knoepfe" style="margin-top:8px"><button type="button" id="web">+ Website</button><button type="button" id="pflege">+ Pflege-Paket</button><button type="button" id="leer">+ Eigene Zeile</button></div>
+<details id="ich"><summary><b>Deine Angaben</b> (einmal eintragen, der Browser merkt sie sich)</summary><p class="klein">Name, Anschrift und Steuernummer sind auf Rechnungen Pflicht.</p><div class="reihe"><label>Vor- und Nachname<input id="i_name"></label><label>Straße und Hausnummer<input id="i_str"></label><label>PLZ und Ort<input id="i_ort"></label><label>E-Mail<input id="i_mail" value="nicolas@polywerk-websites.de"></label><label>Steuernummer<input id="i_steuer"></label><label>IBAN<input id="i_iban"></label></div></details>
+<p id="fehlt" class="fehler" role="status"></p>
+<div class="knoepfe"><button type="button" class="haupt" id="druck">Als PDF speichern</button><button type="button" id="zurechnung">Aus Angebot eine Rechnung machen</button><button type="button" id="neu">Neu anfangen</button></div>
+<div class="rahmen"><article id="blatt"></article></div>
+<script>
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+const FELDER = [...document.querySelectorAll('input[id],select[id]')].map(e => e.id), ICH = FELDER.filter(i => i.startsWith('i_'));
+const lade = k => { try { return JSON.parse(localStorage.getItem('pw_' + k)) || {}; } catch { return {}; } }, merke = (k, v) => { try { localStorage.setItem('pw_' + k, JSON.stringify(v)); } catch {} };
+const tag = (d = 0) => { const t = new Date(); t.setDate(t.getDate() + d); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const de = s => s ? s.split('-').reverse().join('.') : '', eur = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+// „1.250,50“, „1250.50“ und „400“ richtig lesen; Unlesbares ergibt NaN und wird gemeldet
+const zahl = s => { s = String(s).replace(/[€\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return /^-?\d+(\.\d{1,2})?$/.test(s) ? +s : NaN; };
+const WEB = 'Website zum Festpreis\nGestaltung, Einbau Ihrer Texte und Fotos, einmaliges Hochladen auf Ihren Webspace, Werkzeug zum Selbst-Ändern, 30 Tage kostenlose Fehlerbehebung';
+const PFLEGE = 'Pflege-Paket, 1 Monat\nbis zu 30 Minuten Änderungen, zum Monatsende kündbar (beide Seiten)';
+let pos = [];
+const nummer = art => { const z = lade('zaehler'), j = tag().slice(0, 4); return `${art === 'rechnung' ? '' : 'A-'}${j}-${String((z[art + j] || 0) + 1).padStart(3, '0')}`; };
+const zeigePos = () => { $('pos').innerHTML = pos.map((p, i) => `<div class="pos"><textarea aria-label="Leistung ${i + 1}" data-i="${i}" data-f="t" rows="3">${esc(p.t)}</textarea><input aria-label="Preis ${i + 1}" data-i="${i}" data-f="p" inputmode="decimal" value="${esc(p.p)}"><button type="button" aria-label="Zeile ${i + 1} löschen" data-weg="${i}">✕</button></div>`).join(''); };
+const blatt = () => {
+  const w = Object.fromEntries(FELDER.map(i => [i, $(i).value.trim()])), re = w.art === 'rechnung', summe = pos.reduce((s, p) => s + (zahl(p.p) || 0), 0);
+  $('lt').hidden = re; $('ll').hidden = !re; $('zurechnung').hidden = re;
+  const fehlt = [['nummer', 'Nummer'], ['datum', 'Datum'], ['k_name', 'Betrieb'], ['k_str', 'Straße des Kunden'], ['k_ort', 'Ort des Kunden'], ['i_name', 'dein Name'], ['i_str', 'deine Straße'], ['i_ort', 'dein Ort'], ...(re ? [['leistung', 'Leistungsdatum'], ['i_steuer', 'Steuernummer'], ['i_iban', 'IBAN']] : [])].filter(([i]) => !w[i]).map(x => x[1]);
+  if (!pos.length) fehlt.push('mindestens eine Leistung'); if (pos.some(p => !p.t.trim() || !(zahl(p.p) > 0))) fehlt.push('Text oder gültiger Preis in einer Zeile');
+  $('fehlt').textContent = fehlt.length ? 'Fehlt noch: ' + fehlt.join(', ') : '';
+  const l = (...a) => a.filter(Boolean).map(esc).join('<br>');
+  $('blatt').innerHTML = `<div class="kopf"><div><small>${[w.i_name, w.i_str, w.i_ort].filter(Boolean).map(esc).join(' · ')}</small><br><br>${l(w.k_name, w.k_person, w.k_str, w.k_ort)}</div><div class="re"><b>Polywerk</b><br>${l(w.i_name, w.i_str, w.i_ort, w.i_mail, w.i_steuer && 'Steuernummer: ' + w.i_steuer)}</div></div>
+<h1>${re ? 'Rechnung' : 'Angebot'} ${esc(w.nummer)}</h1><p>Datum: ${de(w.datum)}${re ? '<br>Leistung: ' + esc(w.leistung) : w.bis ? '<br>Gültig bis: ' + de(w.bis) : ''}</p>
+<table><tr><th>Leistung</th><th>Preis</th></tr>${pos.map(p => `<tr><td>${esc(p.t)}</td><td>${zahl(p.p) ? eur(zahl(p.p)) : '–'}</td></tr>`).join('')}<tr><td>Gesamt</td><td>${eur(summe)}</td></tr></table>
+<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>` + (re ? `<p>Bitte überweisen Sie den Betrag innerhalb von 14 Tagen:</p><p>${l('Kontoinhaber: ' + w.i_name, 'IBAN: ' + w.i_iban, 'Verwendungszweck: ' + w.nummer)}</p><p>Vielen Dank für Ihren Auftrag.</p>`
+ : `<p>Nicht enthalten sind Domain und Webspace. Diese buchen Sie auf Ihren Namen bei einem Anbieter Ihrer Wahl, so bleibt die Website unabhängig von uns Ihre.</p><p>Bezahlung: nach Ihrer Zusage per Rechnung im Voraus. Danach stellen wir die Website fertig und laden sie hoch.</p><p>Wir dürfen die fertige Website als Referenz zeigen (Screenshot und Link). Auf Anfrage können Sie dem jederzeit widersprechen.</p><p>Wenn Sie einverstanden sind, genügt eine kurze Antwort per E-Mail.</p>`);
+  merke('ich', Object.fromEntries(ICH.map(i => [i, w[i]]))); merke('entwurf', { w: Object.fromEntries(FELDER.filter(i => !ICH.includes(i)).map(i => [i, w[i]])), pos });
+  return fehlt;
+};
+const frisch = () => { FELDER.filter(i => !ICH.includes(i) && i !== 'art').forEach(i => $(i).value = ''); $('datum').value = tag(); $('bis').value = tag(30); $('nummer').value = nummer($('art').value); pos = [{ t: WEB, p: '400' }]; zeigePos(); blatt(); };
+Object.entries(lade('ich')).forEach(([i, v]) => $(i) && ($(i).value = v)); $('ich').open = !$('i_name').value;
+const e = lade('entwurf'); if (e.pos) { Object.entries(e.w).forEach(([i, v]) => $(i) && ($(i).value = v)); pos = e.pos; zeigePos(); blatt(); } else frisch();
+document.querySelector('main').addEventListener('input', ev => { const d = ev.target.dataset; if (d.i) pos[d.i][d.f] = ev.target.value; if (ev.target.id === 'art') $('nummer').value = nummer($('art').value); blatt(); });
+$('pos').onclick = ev => { const i = ev.target.dataset.weg; if (i !== undefined) { pos.splice(i, 1); zeigePos(); blatt(); } };
+const dazu = (t, p) => { pos.push({ t, p }); zeigePos(); blatt(); }; $('web').onclick = () => dazu(WEB, '400'); $('pflege').onclick = () => dazu(PFLEGE, '19'); $('leer').onclick = () => dazu('', '');
+$('zurechnung').onclick = () => { $('art').value = 'rechnung'; $('nummer').value = nummer('rechnung'); $('datum').value = tag(); blatt(); $('leistung').focus(); };
+let sicher = 0; $('neu').onclick = () => { if (Date.now() - sicher > 4000) { sicher = Date.now(); $('neu').textContent = 'Wirklich? Nochmal tippen'; setTimeout(() => $('neu').textContent = 'Neu anfangen', 4000); return; } sicher = 0; $('neu').textContent = 'Neu anfangen'; frisch(); };
+$('druck').onclick = () => { if (blatt().length) { $('fehlt').scrollIntoView({ block: 'center' }); return; }
+  // Zähler steigt nur, wenn die laufende Nummer wirklich benutzt wurde: keine Lücken, keine doppelten Nummern
+  const art = $('art').value, z = lade('zaehler'), j = tag().slice(0, 4), n = $('nummer').value.trim(); if (n === nummer(art)) { z[art + j] = (z[art + j] || 0) + 1; merke('zaehler', z); }
+  const titel = document.title; document.title = `${n} ${$('k_name').value}`; print(); document.title = titel; };
+</script></main></body></html>
